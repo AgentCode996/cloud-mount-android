@@ -80,6 +80,19 @@ public class WebDavWritesTest {
    rejects(()->bt.transfer(new ByteArrayInputStream("denied".getBytes()),dw,base,"denied.txt",true,()->false),"revoked write grant");
    check(!files.containsKey("/dav/denied.txt"),"write denied no side effect");
    long start=System.nanoTime();check(bt.remoteHash(dw,WebDavWrites.child(base,base,"rate.txt",false))==null&&System.nanoTime()-start>=1000000000L,"429 Retry-After actually held");
+   java.util.concurrent.atomic.AtomicBoolean localRead=new java.util.concurrent.atomic.AtomicBoolean(true),targetWrite=new java.util.concurrent.atomic.AtomicBoolean(true);Map<String,byte[]> local=new HashMap<>();local.put("photo","JPEG-A".getBytes());local.put("note","note".getBytes());
+   LocalTreeBackup.Source source=new LocalTreeBackup.Source(){public boolean allowed(){return localRead.get();}public List<LocalTreeBackup.Node> children(String id){if(id.equals("root"))return Arrays.asList(new LocalTreeBackup.Node("album","album",true),new LocalTreeBackup.Node("note","note.txt",false));return Arrays.asList(new LocalTreeBackup.Node("photo","photo.jpg",false));}public InputStream open(String id){return new ByteArrayInputStream(local.get(id));}};
+   LocalTreeBackup.Destination dest=new LocalTreeBackup.Destination(){public boolean allowed(){return targetWrite.get();}public URI folder(URI parent,String name)throws IOException{URI child=WebDavWrites.child(base,parent,name,true);if(!folders.contains(child.getPath()))dw.mkdir(child);return child;}public void file(URI parent,String name,InputStream in,java.util.function.BooleanSupplier permit)throws IOException{bt.transfer(in,dw,parent,name,true,permit);}};
+   int[] copied={0};new LocalTreeBackup(source,dest,bt.limit,copied).walk("root",base,0);check(copied[0]==3&&Arrays.equals(files.get("/dav/album/photo.jpg"),local.get("photo"))&&Arrays.equals(files.get("/dav/note.txt"),local.get("note")),"local provider tree to actual TLS WebDAV");
+   int total=files.size();new LocalTreeBackup(source,dest,bt.limit,new int[1]).walk("root",base,0);check(files.size()==total,"local tree unchanged skipped");
+   local.put("photo","JPEG-B".getBytes());new LocalTreeBackup(source,dest,bt.limit,new int[1]).walk("root",base,0);check(files.size()==total+1&&new String(files.get("/dav/album/photo.jpg")).equals("JPEG-A"),"local modified photo preserves previous cloud content");
+   localRead.set(false);rejects(()->new LocalTreeBackup(source,dest,bt.limit,new int[1]).walk("root",base,0),"local persisted permission revoked");localRead.set(true);
+   targetWrite.set(false);rejects(()->new LocalTreeBackup(source,dest,bt.limit,new int[1]).walk("root",base,0),"target write permission revoked");targetWrite.set(true);
+   LocalTreeBackup.Source loop=new LocalTreeBackup.Source(){public boolean allowed(){return true;}public List<LocalTreeBackup.Node> children(String id){return Arrays.asList(new LocalTreeBackup.Node(id,"loop",true));}public InputStream open(String id){throw new AssertionError();}};
+   rejects(()->new LocalTreeBackup(loop,dest,bt.limit,new int[1]).walk("root",base,0),"provider cycle bounded");
+   LocalTreeBackup.Source invalid=new LocalTreeBackup.Source(){public boolean allowed(){return true;}public List<LocalTreeBackup.Node> children(String id){return Arrays.asList(new LocalTreeBackup.Node("bad","../escape",false));}public InputStream open(String id){throw new AssertionError();}};
+   rejects(()->new LocalTreeBackup(invalid,dest,bt.limit,new int[1]).walk("root",base,0),"provider path traversal rejected before source read");
+   cancel.set(true);rejects(()->new LocalTreeBackup(source,dest,bt.limit,new int[1]).walk("root",base,0),"local plan cancelled");cancel.set(false);
    cancel.set(true);rejects(()->bt.remoteHash(dw,WebDavWrites.child(base,base,"backup.txt",false)),"cancelled reads stop");
    f.delete();stage.delete();System.out.println("PASS "+tests+" loopback TLS WebDAV read/write and conflict checks");
   }finally{server.stop(0);}
