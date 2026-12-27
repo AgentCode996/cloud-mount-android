@@ -12,8 +12,8 @@ import okhttp3.*;
 
 class DavClient {
  static final OkHttpClient HTTP=new OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).connectTimeout(15,TimeUnit.SECONDS).readTimeout(40,TimeUnit.SECONDS).callTimeout(60,TimeUnit.SECONDS).build();
- final URI base; final AccountStore.Account account;
- DavClient(AccountStore.Account a){account=a;base=DavPaths.endpoint(a.url);}
+ final URI base; final AccountStore.Account account; final OkHttpClient connection;
+ DavClient(AccountStore.Account a){this(a,HTTP);} DavClient(AccountStore.Account a,OkHttpClient h){account=a;base=DavPaths.endpoint(a.url);connection=h;}
  static class Entry{
   URI uri; String name="",mime="";boolean dir; Long size=null;
  }
@@ -27,7 +27,7 @@ class DavClient {
   URI parent=dir; if(!parent.toASCIIString().endsWith("/"))parent=URI.create(parent.toASCIIString()+"/");
   String q="<?xml version=\"1.0\"?><d:propfind xmlns:d=\"DAV:\"><d:prop><d:displayname/><d:resourcetype/><d:getcontentlength/><d:getcontenttype/></d:prop></d:propfind>";
   Request r=req(parent).header("Depth","1").method("PROPFIND",RequestBody.create(q,MediaType.get("application/xml; charset=utf-8"))).build();
-  try(Response response=HTTP.newCall(r).execute()){
+  try(Response response=connection.newCall(r).execute()){
    if(response.code()!=207||response.body()==null)throw new IOException("读取 WebDAV 目录失败（HTTP "+response.code()+"）");
    InputStream raw=response.body().byteStream();ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] b=new byte[8192];int n;
    while((n=raw.read(b))!=-1){if(out.size()+n>4*1024*1024)throw new IOException("目录过大，请分目录浏览");out.write(b,0,n);}
@@ -62,7 +62,7 @@ class DavClient {
  }
  Response open(URI u)throws IOException{
   if(u.toASCIIString().endsWith("/"))throw new IOException("无法打开目录");
-  Response r=HTTP.newCall(req(u).get().build()).execute();
+  Response r=connection.newCall(req(u).get().build()).execute();
   if(r.code()!=200||r.body()==null){int c=r.code();r.close();throw new IOException("下载失败（HTTP "+c+"）");}
   return r;
  }

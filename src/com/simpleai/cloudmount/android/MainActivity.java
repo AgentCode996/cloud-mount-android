@@ -26,7 +26,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
- static final String VERSION="2.0.0";
+ static final String VERSION="2.1.0";
  final ExecutorService worker=Executors.newSingleThreadExecutor();
  AccountStore store; SharedPreferences settings;
  LinearLayout column;TextView status;int bg,fg,sub,accent,card,soft,stroke,primary,primaryInk,danger;Uri chosen;String chosenMime,chosenName;
@@ -35,8 +35,10 @@ public class MainActivity extends Activity {
  @Override public void onCreate(Bundle state){
   dark=isDarkMode();setTheme(dark?R.style.CloudMount_Dark:R.style.CloudMount_Light);
   super.onCreate(state);store=new AccountStore(this);settings=getSharedPreferences("cloudmount_ui",MODE_PRIVATE);
+  if(!BACKUP_ACTIVE.get()&&settings.getString("backup_state","").equals("运行中"))settings.edit().putString("backup_state","失败或中断").putString("backup_record","上次运行中断，请核对后手动重试。").commit();
   if(state!=null){chosen=state.getParcelable("chosen");chosenMime=state.getString("chosenMime");chosenName=state.getString("chosenName");pendingUpload=state.getParcelable("pendingUpload");pendingUploadName=state.getString("pendingUploadName");pendingUploadEpoch=state.getString("pendingUploadEpoch");}
   render();
+  backupHandler.postDelayed(backupTick,5000);
  }
  @Override protected void onSaveInstanceState(Bundle out){super.onSaveInstanceState(out);out.putParcelable("chosen",chosen);out.putString("chosenMime",chosenMime);out.putString("chosenName",chosenName);out.putParcelable("pendingUpload",pendingUpload);out.putString("pendingUploadName",pendingUploadName);out.putString("pendingUploadEpoch",pendingUploadEpoch);}
  Context themed(){return new ContextThemeWrapper(this,dark?R.style.CloudMount_Dark:R.style.CloudMount_Light);}
@@ -124,6 +126,7 @@ public class MainActivity extends Activity {
   LinearLayout manage=card(column);manage.setPadding(dp(12),dp(5),dp(12),dp(5));
   item(manage,R.drawable.ui_shield,"读写权限",write?"已允许当前账号写入":"默认只读，保护云端文件",write?"已开启":"只读",false,this::toggleWrite);divider(manage);
   item(manage,R.drawable.ui_plusfolder,"新建文件夹","选择要创建的云盘目录",null,false,this::mkdir);divider(manage);
+  item(manage,R.drawable.ui_clock,"跨云复制 / 增量备份","选择源和目标，查看计划及取消",null,false,this::backupMenu);divider(manage);
   item(manage,R.drawable.ui_clock,"待提交 / 失败编辑","查看并恢复本机暂存内容",null,false,this::pending);
   String last=settings.getString("last_write_result","");if(!last.isEmpty()){space(manage,6);addText(manage,last,12,false,sub);space(manage,8);}
   space(column,24);
@@ -205,7 +208,7 @@ public class MainActivity extends Activity {
  void download(){if(chosen==null){msg("没有选中文件","请先从系统文件选择器选择一个文件。");return;}Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT).setType(chosenMime==null?"application/octet-stream":chosenMime).addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,chosenName==null?"CloudMount-download":chosenName);startActivityForResult(i,22);}
  @Override protected void onActivityResult(int request,int result,Intent data){
   super.onActivityResult(request,result,data);if(result!=RESULT_OK||data==null||data.getData()==null)return;
-  if(request==21){
+  if(request==41){try{String id=DocumentsContract.getTreeDocumentId(data.getData());if(!CloudDocuments.AUTHORITY.equals(data.getData().getAuthority())||store.byDocument(id)==null)throw new Exception();backupSource=id;backupFolder=true;pickBackupTarget();}catch(Exception e){msg("选择无效","请选 CloudMount 已授权目录");}return;}else if(request==42){try{String id=DocumentsContract.getTreeDocumentId(data.getData());if(!CloudDocuments.AUTHORITY.equals(data.getData().getAuthority())||store.byDocument(id)==null)throw new Exception();backupTarget=id;confirmBackup();}catch(Exception e){msg("选择无效","请选 CloudMount 已授权目标目录");}return;}else if(request==21){
    Uri u=data.getData();if(!CloudDocuments.AUTHORITY.equals(u.getAuthority())){msg("请选择 CloudMount 文件","请从 CloudMount 文档来源选择文件。");return;}
    try{AccountStore.Account a=store.byDocument(DocumentsContract.getDocumentId(u));if(a==null)throw new Exception();store.select(a.epoch);}catch(Exception ex){msg("文档授权失效","请选择仍已配置的 CloudMount 文件。");return;}chosen=u;chosenMime=getContentResolver().getType(u);chosenName="CloudMount-download";
    try(android.database.Cursor c=getContentResolver().query(u,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)){if(c!=null&&c.moveToFirst())chosenName=c.getString(0);}catch(Exception ignored){}
@@ -275,6 +278,35 @@ public class MainActivity extends Activity {
  void renameChosen(){
   if(requireWrite()==null||chosen==null)return;Uri uri=chosen;LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(dp(20),0,dp(20),0);EditText n=field(l,"新文件名",chosenName,false);
   dialog().setTitle("重命名云端文件").setView(form(l)).setMessage("不会覆盖已经存在的文件。").setNegativeButton("取消",null).setPositiveButton("重命名",(d,w)->{String name=n.getText().toString();worker.execute(()->{String r;try{Uri x=DocumentsContract.renameDocument(getContentResolver(),uri,name);if(x==null)throw new IOException();r="云端文件已重命名。";}catch(Exception e){r="重命名未确认，可能存在冲突。";}String v=r;runOnUiThread(()->{setStatus(v);chosen=null;});});}).show();
+ }
+
+ final android.os.Handler backupHandler=new android.os.Handler(android.os.Looper.getMainLooper());
+ static final java.util.concurrent.atomic.AtomicBoolean BACKUP_ACTIVE=new java.util.concurrent.atomic.AtomicBoolean();
+ static final java.util.concurrent.atomic.AtomicBoolean backupCancel=new java.util.concurrent.atomic.AtomicBoolean();
+ boolean backupRunning=false,backupFolder=false,backupVisible=false;String backupSource,backupTarget;
+ final Runnable backupTick=new Runnable(){public void run(){if(backupVisible&&!backupRunning&&settings!=null&&settings.getBoolean("backup_enabled",false)&&System.currentTimeMillis()>=settings.getLong("backup_next",Long.MAX_VALUE)&&!settings.getString("backup_state","").equals("运行中")&&!settings.getString("backup_state","").equals("失败或中断"))runSavedBackup();backupHandler.postDelayed(this,30000);}};
+ @Override protected void onResume(){super.onResume();backupVisible=true;}
+ @Override protected void onPause(){backupVisible=false;super.onPause();}
+ @Override protected void onDestroy(){backupVisible=false;backupHandler.removeCallbacks(backupTick);super.onDestroy();}
+ void backupMenu(){
+  if(BACKUP_ACTIVE.get()){dialog().setTitle("备份执行中").setMessage(settings.getString("backup_record","正在执行")).setPositiveButton("取消任务",(d,w)->backupCancel.set(true)).setNegativeButton("继续",null).show();return;}
+  dialog().setTitle("跨云复制 / 增量备份").setItems(new String[]{"复制当前选中文件","选择云目录增量备份","手动重试上次计划","暂停定时计划","限流设置","查看计划与最近记录"},(d,w)->{if(w==0){if(chosen==null){msg("请选择文件","先浏览云盘文件");return;}backupSource=DocumentsContract.getDocumentId(chosen);backupFolder=false;pickBackupTarget();}else if(w==1){AccountStore.Account a=current();if(a==null){msg("未配置","请先添加云盘");return;}chooseCloudFolder(a,41);}else if(w==2){if(settings.getString("backup_source","").isEmpty()){msg("无计划","先选择源和目标");return;}dialog().setTitle("确认重新执行").setMessage("相同内容跳过，不覆盖或删除，检查部分目标后重试。").setPositiveButton("执行",(x,k)->runSavedBackup()).setNegativeButton("取消",null).show();}else if(w==3){settings.edit().putBoolean("backup_enabled",false).commit();setStatus("定时计划已暂停。");}else if(w==4)limitsBackup();else msg("计划与最近记录",(settings.getBoolean("backup_enabled",false)?"已启用（仅应用前台）":"关闭")+"\n"+settings.getString("backup_record","暂无任务记录"));}).setNegativeButton("关闭",null).show();
+ }
+ void limitsBackup(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);EditText speed=field(l,"上传/下载 KiB/s（128–8192）",""+settings.getInt("backup_kib",1024),false),tps=field(l,"请求/秒（1–3）",""+settings.getInt("backup_tps",1),false);dialog().setTitle("单任务顺序传输限流").setView(form(l)).setPositiveButton("保存",(d,w)->{try{int a=Integer.parseInt(speed.getText().toString()),b=Integer.parseInt(tps.getText().toString());if(a<128||a>8192||b<1||b>3)throw new Exception();settings.edit().putInt("backup_kib",a).putInt("backup_tps",b).commit();}catch(Exception e){msg("无效","请输入范围内数字");}}).setNegativeButton("取消",null).show();}
+ void pickBackupTarget(){try{java.util.List<AccountStore.Account> as=store.list();String[] n=new String[as.size()];for(int i=0;i<n.length;i++)n[i]=as.get(i).name;dialog().setTitle("选择目标已授权云盘").setItems(n,(d,w)->{if(!store.writable(as.get(w))){msg("目标只读","先在该账号开启写入授权");return;}chooseCloudFolder(as.get(w),42);}).show();}catch(Exception e){msg("无法读取账户","请检查本机授权");}}
+ void confirmBackup(){try{AccountStore.Account a=store.byDocument(backupSource),b=store.byDocument(backupTarget);java.net.URI s=DavPaths.decode(a.epoch,DavPaths.endpoint(a.url),backupSource),t=DavPaths.decode(b.epoch,DavPaths.endpoint(b.url),backupTarget);if(s==null||t==null||!store.writable(b)||!t.getPath().endsWith("/")||(backupFolder&&s.getHost().equalsIgnoreCase(t.getHost())&&DavPaths.port(s)==DavPaths.port(t)&&(s.getRawPath().startsWith(t.getRawPath())||t.getRawPath().startsWith(s.getRawPath()))))throw new Exception();String[] choices=backupFolder?new String[]{"仅立即执行","每6小时（应用前台）","每24小时（应用前台）"}:new String[]{"仅立即复制"};dialog().setTitle("执行频率（默认仅立即）").setItems(choices,(d,k)->{dialog().setTitle("确认："+a.name+" → "+b.name).setMessage("源/目标："+s.getPath()+" → "+t.getPath()+"\n仅新增；相同跳过，不同内容保留哈希版本。不会删除源/目标。单文件512MiB；应用关闭或后台不保证执行。").setNegativeButton("取消",null).setPositiveButton("确认执行",(x,y)->{long interval=k==1?21600000L:k==2?86400000L:0;if(!settings.edit().putString("backup_source",backupSource).putString("backup_target",backupTarget).putBoolean("backup_folder",backupFolder).putBoolean("backup_enabled",interval>0).putLong("backup_interval",interval).putLong("backup_next",System.currentTimeMillis()+interval).commit()){msg("未保存","计划记录未确认");return;}runSavedBackup();}).show();}).setNegativeButton("取消",null).show();}catch(Exception e){msg("源/目标无效","必须选择不同范围的已授权目录，目标启用写入。");}}
+ void runSavedBackup(){if(!BACKUP_ACTIVE.compareAndSet(false,true))return;String src=settings.getString("backup_source",""),dst=settings.getString("backup_target","");boolean folder=settings.getBoolean("backup_folder",false);if(!settings.edit().putString("backup_state","运行中").putString("backup_record","运行中；如被系统终止需手动核对重试").putLong("backup_next",System.currentTimeMillis()+settings.getLong("backup_interval",86400000L)).commit()){BACKUP_ACTIVE.set(false);msg("未运行","无法保存任务记录");return;}
+ backupRunning=true;backupCancel.set(false);setStatus("正在执行备份，可在备份入口取消");
+ worker.execute(()->{String result="失败或中断：请检查授权、网络、冲突及已生成文件后重试。";boolean ok=false;int[] count={0};try{
+ AccountStore.Account a=store.byDocument(src),b=store.byDocument(dst);if(a==null||b==null||!store.writable(b))throw new IOException("授权失效");java.net.URI su=DavPaths.decode(a.epoch,DavPaths.endpoint(a.url),src),tu=DavPaths.decode(b.epoch,DavPaths.endpoint(b.url),dst);if(su==null||tu==null)throw new IOException("路径失效");
+ BackupTransfer job=new BackupTransfer(DavClient.HTTP,getCacheDir(),backupCancel,settings.getInt("backup_kib",1024),settings.getInt("backup_tps",1));DavClient from=new DavClient(a,job.http),to=new DavClient(b,job.http);WebDavWrites wr=new WebDavWrites(job.http,to.base,b.user,b.pass);
+ if(folder)backupWalk(job,from,to,wr,su,tu,b,count,0);else{String name=su.getPath().substring(su.getPath().lastIndexOf('/')+1);try(okhttp3.Response r=from.open(su)){job.transfer(r.body().byteStream(),wr,tu,name,false,()->store.writable(b));count[0]++;}}
+ result="完成："+count[0]+" 项已核对（含相同跳过），未删除或覆盖。";ok=true;CloudDocuments.changed(this);
+ }catch(Exception e){result="失败或中断："+count[0]+" 项此前已核对；请检查网络/权限及目标后手动重试。";}final String r=result;final boolean success=ok;settings.edit().putString("backup_state",success?"完成":"失败或中断").putString("backup_record",r).commit();BACKUP_ACTIVE.set(false);runOnUiThread(()->{backupRunning=false;setStatus(r);});});}
+ void backupWalk(BackupTransfer job,DavClient from,DavClient to,WebDavWrites wr,java.net.URI s,java.net.URI t,AccountStore.Account b,int[] count,int depth)throws Exception{
+ if(depth>32||count[0]>10000)throw new IOException("目录过大");job.limit.check();if(!store.writable(b))throw new IOException("授权关闭");
+ java.util.Map<String,DavClient.Entry> existing=new java.util.HashMap<>();for(DavClient.Entry x:to.list(t))existing.put(x.uri.getPath().replaceAll("/$",""),x);
+ for(DavClient.Entry x:from.list(s)){job.limit.check();if(count[0]>=10000)throw new IOException("项目过多");String p=x.uri.getPath().replaceAll("/$",""),name=p.substring(p.lastIndexOf('/')+1);if(x.dir){java.net.URI sub=WebDavWrites.child(wr.base,t,name,true);DavClient.Entry ex=existing.get(sub.getPath().replaceAll("/$",""));if(ex==null){if(!store.writable(b))throw new IOException("授权关闭");wr.mkdir(sub);}else if(!ex.dir)throw new IOException("目录冲突");count[0]++;backupWalk(job,from,to,wr,x.uri,sub,b,count,depth+1);}else{try(okhttp3.Response r=from.open(x.uri)){job.transfer(r.body().byteStream(),wr,t,name,true,()->store.writable(b));count[0]++;}}}
  }
  PendingWrites.Edit exportEdit;
  void pending(){

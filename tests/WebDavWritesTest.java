@@ -9,13 +9,14 @@ import java.util.*;
 import okhttp3.OkHttpClient;
 
 public class WebDavWritesTest {
- static int tests=0,rev=1;static Map<String,byte[]> files=new HashMap<>();static Map<String,String> tags=new HashMap<>();static Set<String> folders=new HashSet<>();
+ static int tests=0,rev=1,limitedOnce=0;static Map<String,byte[]> files=new HashMap<>();static Map<String,String> tags=new HashMap<>();static Set<String> folders=new HashSet<>();
  static void check(boolean x,String name){tests++;if(!x)throw new AssertionError(name);}
  interface IO{void run()throws Exception;}
  static void rejects(IO action,String name)throws Exception{boolean rejected=false;try{action.run();}catch(IOException e){rejected=true;}check(rejected,name);}
  static void response(HttpExchange e,int code)throws IOException{e.sendResponseHeaders(code,-1);e.close();}
  static void handle(HttpExchange e)throws IOException{
   String p=e.getRequestURI().getPath(),m=e.getRequestMethod();String tag=tags.get(p);byte[] body=files.get(p);
+  if(p.endsWith("/rate.txt")&&m.equals("GET")&&limitedOnce++==0){e.getResponseHeaders().set("Retry-After","1");response(e,429);return;}
   String ifMatch=e.getRequestHeaders().getFirst("If-Match"),none=e.getRequestHeaders().getFirst("If-None-Match");
   if(ifMatch!=null&&!ifMatch.equals(tag)){response(e,412);return;}
   if("*".equals(none)&&(files.containsKey(p)||folders.contains(p))){response(e,412);return;}
@@ -68,6 +69,18 @@ public class WebDavWritesTest {
    rejects(()->WebDavWrites.checkEditSize(0,123),"empty overwrite guard");
    WebDavWrites.checkEditSize(0,0);check(true,"new empty file permitted");
    w.delete(b,w.head(b).etag);check(!files.containsKey("/dav/b.txt"),"conditional delete");
+   java.util.concurrent.atomic.AtomicBoolean cancel=new java.util.concurrent.atomic.AtomicBoolean();
+   BackupTransfer bt=new BackupTransfer(http,f.getParentFile(),cancel,8192,3);
+   WebDavWrites dw=new WebDavWrites(bt.http,base,"fixture","synthetic");
+   check(bt.transfer(new ByteArrayInputStream("AAAA".getBytes()),dw,base,"backup.txt",true,()->true).contains("新增"),"new backup verified");
+   check(bt.transfer(new ByteArrayInputStream("AAAA".getBytes()),dw,base,"backup.txt",true,()->true).contains("跳过"),"identical bytes skipped");
+   check(bt.transfer(new ByteArrayInputStream("BBBB".getBytes()),dw,base,"backup.txt",true,()->true).contains("新增"),"same size different bytes versioned");
+   check(new String(files.get("/dav/backup.txt")).equals("AAAA"),"existing target unchanged");
+   rejects(()->bt.transfer(new ByteArrayInputStream("CCCC".getBytes()),dw,base,"backup.txt",false,()->true),"manual copy conflict refused");
+   rejects(()->bt.transfer(new ByteArrayInputStream("denied".getBytes()),dw,base,"denied.txt",true,()->false),"revoked write grant");
+   check(!files.containsKey("/dav/denied.txt"),"write denied no side effect");
+   long start=System.nanoTime();check(bt.remoteHash(dw,WebDavWrites.child(base,base,"rate.txt",false))==null&&System.nanoTime()-start>=1000000000L,"429 Retry-After actually held");
+   cancel.set(true);rejects(()->bt.remoteHash(dw,WebDavWrites.child(base,base,"backup.txt",false)),"cancelled reads stop");
    f.delete();stage.delete();System.out.println("PASS "+tests+" loopback TLS WebDAV read/write and conflict checks");
   }finally{server.stop(0);}
  }
