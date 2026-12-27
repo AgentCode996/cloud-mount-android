@@ -1,0 +1,75 @@
+CloudMount Android stable v1.2.2 — third-party copyright and NOTICE material
+These statements concern the upstream components, not the license of CloudMount itself.
+The Apache License 2.0 full text is in LICENSE-APACHE-2.0.txt.
+The following source artifacts were retrieved from Maven Central and verified against their published SHA-1 checksums.
+
+--- okhttp-4.12.0-sources.jar (Apache License 2.0) ---
+Source: https://repo.maven.apache.org/maven2/com/squareup/okhttp3/okhttp/4.12.0/okhttp-4.12.0-sources.jar
+SHA-256: d91a769a4140e542cddbac4e67fcf279299614e8bfd53bd23b85e60c2861341c
+Copyright (C) 2010 The Android Open Source Project
+Copyright (C) 2011 The Android Open Source Project
+Copyright (C) 2012 Square, Inc.
+Copyright (C) 2012 The Android Open Source Project
+Copyright (C) 2013 Square, Inc.
+Copyright (C) 2014 Square, Inc.
+Copyright (C) 2015 Square, Inc.
+Copyright (C) 2016 Square, Inc.
+Copyright (C) 2017 Square, Inc.
+Copyright (C) 2018 Square, Inc.
+Copyright (C) 2019 Square, Inc.
+Copyright (C) 2020 Square, Inc.
+Copyright 2013 Twitter, Inc.
+Upstream NOTICE (okhttp3/internal/publicsuffix/NOTICE):
+Note that publicsuffixes.gz is compiled from The Public Suffix List:
+https://publicsuffix.org/list/public_suffix_list.dat
+
+It is subject to the terms of the Mozilla Public License, v. 2.0:
+https://mozilla.org/MPL/2.0/
+
+--- okio-jvm-3.6.0-sources.jar (Apache License 2.0) ---
+Source: https://repo.maven.apache.org/maven2/com/squareup/okio/okio-jvm/3.6.0/okio-jvm-3.6.0-sources.jar
+SHA-256: 870a42a7b468af8fd24d67b7b62e5861aab398c56f15a80b10642e7001564e2f
+Copyright (C) 2014 Square, Inc.
+Copyright (C) 2015 Square, Inc.
+Copyright (C) 2016 Square, Inc.
+Copyright (C) 2017 Square, Inc.
+Copyright (C) 2018 Square, Inc.
+Copyright (C) 2019 Square, Inc.
+Copyright (C) 2020 Square, Inc.
+Copyright (C) 2020 Square, Inc. and others.
+Copyright (C) 2021 Square, Inc.
+Copyright (C) 2023 Square, Inc.
+Copyright 2014 Square Inc.
+
+--- kotlin-stdlib-1.8.21-sources.jar (Apache License 2.0) ---
+Source: https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-stdlib/1.8.21/kotlin-stdlib-1.8.21-sources.jar
+SHA-256: e60342da94ab52368157917916775b7f2f03bbd728aad3c9e86c3f02a93dbeec
+Copyright 2010-2015 JetBrains s.r.o.
+Copyright 2010-2016 JetBrains s.r.o.
+Copyright 2010-2017 JetBrains s.r.o.
+Copyright 2010-2018 JetBrains s.r.o. and Kotlin Programming Language contributors.
+Copyright 2010-2019 JetBrains s.r.o. and Kotlin Programming Language contributors.
+Copyright 2010-2020 JetBrains s.r.o. and Kotlin Programming Language contributors.
+Copyright 2010-2021 JetBrains s.r.o. and Kotlin Programming Language contributors.
+Copyright 2010-2022 JetBrains s.r.o. and Kotlin Programming Language contributors.
+Copyright 2010-2023 JetBrains s.r.o. and Kotlin Programming Language contributors.
+
+--- kotlin-stdlib-jdk7-1.8.21-sources.jar (Apache License 2.0) ---
+Source: https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-stdlib-jdk7/1.8.21/kotlin-stdlib-jdk7-1.8.21-sources.jar
+SHA-256: ea10d3e5e6e695d8a5283cbf116321acae6ba42d0bdd3eda50f7c34a26fa25cb
+Kotlin standard-library compatibility wrapper; refer to Kotlin standard library notices above.
+
+--- kotlin-stdlib-jdk8-1.8.21-sources.jar (Apache License 2.0) ---
+Source: https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-stdlib-jdk8/1.8.21/kotlin-stdlib-jdk8-1.8.21-sources.jar
+SHA-256: 40e9a80f6b953d12389623760d438e69914098d0c4d7053f70f90533ec041259
+Kotlin standard-library compatibility wrapper; refer to Kotlin standard library notices above.
+
+--- annotations-13.0-sources.jar (Apache License 2.0) ---
+Source: https://repo.maven.apache.org/maven2/org/jetbrains/annotations/13.0/annotations-13.0-sources.jar
+SHA-256: 42a5e144b8e81d50d6913d1007b695e62e614705268d8cf9f13dbdc478c2c68e
+Copyright 2000-2009 JetBrains s.r.o.
+Copyright 2000-2012 JetBrains s.r.o.
+Copyright 2000-2013 JetBrains s.r.o.
+Copyright 2006 Sascha Weinreuter
+
+Public Suffix List notice retained from OkHttp 4.12.0 upstream source. The original publicsuffixes.gz resource is not copied into this DEX-only APK; the MPL 2.0 license text is included as reference in LICENSE-MPL-2.0.txt.

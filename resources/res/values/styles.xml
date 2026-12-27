@@ -1,0 +1,26 @@
+<resources>
+ <style name="CloudMount.Light" parent="android:style/Theme.Material.Light.NoActionBar">
+  <item name="android:windowBackground">#EFF3F9</item><item name="android:colorBackground">#EFF3F9</item>
+  <item name="android:colorAccent">#2459B2</item><item name="android:colorControlNormal">#546783</item><item name="android:colorControlActivated">#2459B2</item>
+  <item name="android:textColorPrimary">#162947</item><item name="android:textColorSecondary">#546783</item><item name="android:textColorHighlight">#AAC9F5</item>
+  <item name="android:statusBarColor">#EFF3F9</item><item name="android:navigationBarColor">#EFF3F9</item><item name="android:windowLightStatusBar">true</item><item name="android:windowLightNavigationBar">true</item>
+  <item name="android:windowActionModeOverlay">true</item>
+ </style>
+ <style name="CloudMount.Dark" parent="android:style/Theme.Material.NoActionBar">
+  <item name="android:windowBackground">#12171E</item><item name="android:colorBackground">#12171E</item>
+  <item name="android:colorAccent">#91B9F0</item><item name="android:colorControlNormal">#AEBCCA</item><item name="android:colorControlActivated">#91B9F0</item>
+  <item name="android:textColorPrimary">#E9EFF6</item><item name="android:textColorSecondary">#AEBCCA</item><item name="android:textColorHighlight">#47658C</item>
+  <item name="android:statusBarColor">#12171E</item><item name="android:navigationBarColor">#12171E</item><item name="android:windowLightStatusBar">false</item><item name="android:windowLightNavigationBar">false</item>
+  <item name="android:windowActionModeOverlay">true</item>
+ </style>
+ <style name="CloudMount.Dialog.Light" parent="android:style/Theme.Material.Light.Dialog.Alert">
+  <item name="android:colorBackground">#FFFFFF</item><item name="android:colorBackgroundFloating">#FFFFFF</item><item name="android:colorAccent">#2459B2</item>
+  <item name="android:colorControlNormal">#546783</item><item name="android:colorControlActivated">#2459B2</item>
+  <item name="android:textColorPrimary">#162947</item><item name="android:textColorSecondary">#546783</item><item name="android:textColorHighlight">#AAC9F5</item>
+ </style>
+ <style name="CloudMount.Dialog.Dark" parent="android:style/Theme.Material.Dialog.Alert">
+  <item name="android:colorBackground">#1C2530</item><item name="android:colorBackgroundFloating">#1C2530</item><item name="android:colorAccent">#91B9F0</item>
+  <item name="android:colorControlNormal">#AEBCCA</item><item name="android:colorControlActivated">#91B9F0</item>
+  <item name="android:textColorPrimary">#E9EFF6</item><item name="android:textColorSecondary">#AEBCCA</item><item name="android:textColorHighlight">#47658C</item>
+ </style>
+</resources>

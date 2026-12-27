@@ -1,0 +1,15 @@
+/build/
+/dist/
+/.signing/
+*.apk
+*.jks
+*.keystore
+*.key
+*.pem
+*.p12
+*.log
+.env*
+local.properties
+
+__pycache__/
+*.pyc

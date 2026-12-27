@@ -1,0 +1,7 @@
+OkHttp 4.12.0, Square (Apache License 2.0) https://github.com/square/okhttp
+Okio 3.6.0, Square (Apache License 2.0) https://github.com/square/okio
+Kotlin standard library 1.8.21, JetBrains (Apache License 2.0) https://github.com/JetBrains/kotlin
+JetBrains annotations 13.0 (Apache License 2.0) https://github.com/JetBrains/java-annotations
+All Maven artifacts from repo.maven.apache.org, verified with published checksums. No libraries include user credentials.
+
+Exact component copyright statements and upstream NOTICE from verified Maven sources: THIRD_PARTY_NOTICES.txt. Apache 2.0 text: LICENSE-APACHE-2.0.txt. MPL 2.0 notice/reference: LICENSE-MPL-2.0.txt. These apply to upstream components, not a CloudMount project license.
