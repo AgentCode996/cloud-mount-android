@@ -1,11 +1,13 @@
 # CloudMount Android 云盘挂载 v1.2.3（稳定维护版）
+
+正式公开源码：[AgentCode996/cloud-mount-android](https://github.com/AgentCode996/cloud-mount-android)；问题反馈：[Issues](https://github.com/AgentCode996/cloud-mount-android/issues)。公开源码仓库并非自动更新服务，默认更新源仍未配置。
 Android 8.0 及以上，使用系统 SAF 文档提供者将已获授权的 HTTPS WebDAV 显示为系统文件选择器中的云盘来源。**这是 Android 文件选择器接入，不是 root、系统级盘符、内核挂载或后台常驻网络磁盘。** 默认只读；仅在用户明确开启当前账号的读写授权后，支持标准 WebDAV 文件操作。
 
 ## 公开源码与许可
 
 项目自有代码、原创图标和文档版权：SimpleAI / AgentCode996（2026）。本公共源码采用未经修改的 [PolyForm Noncommercial License 1.0.0](LICENSE)，并附 [Required Notice](NOTICE)。这是限制商业用途的源码可见许可证，**不是 OSI 认可的开源许可证**。符合许可证的非商业用途可免费使用、修改和分发；个人无预期商业应用的使用以及教育、慈善、公益等组织的使用，具体以官方 LICENSE 原文的许可范围为准。
 
-超出该许可的商业使用须另行征得权利人授权。请通过 [AgentCode996 GitHub 公开组织](https://github.com/AgentCode996) 联系并安排私下沟通；不要在公开问题区提交商业敏感资料或账户凭据。第三方文件继续受各自原许可约束，项目许可证不取代第三方许可证。本段只作说明，许可权利和条件以 LICENSE 原文为准。
+超出该许可的商业使用须另行征得权利人授权。请通过 [CloudMount Android 正式公开仓库](https://github.com/AgentCode996/cloud-mount-android) 联系并安排私下沟通；不要在公开问题区提交商业敏感资料或账户凭据。第三方文件继续受各自原许可约束，项目许可证不取代第三方许可证。本段只作说明，许可权利和条件以 LICENSE 原文为准。
 
 本仓库是基于 v1.2.2 稳定维护版本重新整理的独立公共源码快照。原私有开发历史及光鸭官方接入实验候选均不包含在本公共稳定版；不支持上述国内网盘直接登录，只提供已授权 HTTPS WebDAV。
 
