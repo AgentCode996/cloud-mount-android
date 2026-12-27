@@ -26,19 +26,19 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
- static final String VERSION="1.2.3";
+ static final String VERSION="2.0.0";
  final ExecutorService worker=Executors.newSingleThreadExecutor();
  AccountStore store; SharedPreferences settings;
  LinearLayout column;TextView status;int bg,fg,sub,accent,card,soft,stroke,primary,primaryInk,danger;Uri chosen;String chosenMime,chosenName;
- boolean dark;
+ boolean dark; Uri pendingUpload;String pendingUploadName,pendingUploadEpoch;
  boolean isDarkMode(){String m=getSharedPreferences("cloudmount_ui",MODE_PRIVATE).getString("theme","系统");return m.equals("深色")||(m.equals("系统")&&(getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES);}
  @Override public void onCreate(Bundle state){
   dark=isDarkMode();setTheme(dark?R.style.CloudMount_Dark:R.style.CloudMount_Light);
   super.onCreate(state);store=new AccountStore(this);settings=getSharedPreferences("cloudmount_ui",MODE_PRIVATE);
-  if(state!=null){chosen=state.getParcelable("chosen");chosenMime=state.getString("chosenMime");chosenName=state.getString("chosenName");}
+  if(state!=null){chosen=state.getParcelable("chosen");chosenMime=state.getString("chosenMime");chosenName=state.getString("chosenName");pendingUpload=state.getParcelable("pendingUpload");pendingUploadName=state.getString("pendingUploadName");pendingUploadEpoch=state.getString("pendingUploadEpoch");}
   render();
  }
- @Override protected void onSaveInstanceState(Bundle out){super.onSaveInstanceState(out);out.putParcelable("chosen",chosen);out.putString("chosenMime",chosenMime);out.putString("chosenName",chosenName);}
+ @Override protected void onSaveInstanceState(Bundle out){super.onSaveInstanceState(out);out.putParcelable("chosen",chosen);out.putString("chosenMime",chosenMime);out.putString("chosenName",chosenName);out.putParcelable("pendingUpload",pendingUpload);out.putString("pendingUploadName",pendingUploadName);out.putString("pendingUploadEpoch",pendingUploadEpoch);}
  Context themed(){return new ContextThemeWrapper(this,dark?R.style.CloudMount_Dark:R.style.CloudMount_Light);}
  void systemBars(){
   if(Build.VERSION.SDK_INT>=30){
@@ -106,14 +106,14 @@ public class MainActivity extends Activity {
   });systemBars();scroll.requestApplyInsets();
   LinearLayout header=horizontal();ImageView logo=new ImageView(themed());logo.setImageResource(R.drawable.ic_cloud);header.addView(logo,new LinearLayout.LayoutParams(dp(48),dp(48)));
   LinearLayout brand=vertical();LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,-2,1);bp.leftMargin=dp(11);header.addView(brand,bp);addText(brand,"云盘挂载",25,true,fg);space(brand,3);addText(brand,"CloudMount · v"+VERSION,12,false,sub);
-  TextView badge=txt("WebDAV",11,true,accent);badge.setPadding(dp(9),dp(6),dp(9),dp(6));badge.setBackground(surface(soft,10,0));header.addView(badge);column.addView(header);space(column,20);
+  TextView badge=txt("SAF",11,true,accent);badge.setPadding(dp(9),dp(6),dp(9),dp(6));badge.setBackground(surface(soft,10,0));header.addView(badge);column.addView(header);space(column,20);
 
-  AccountStore.Account a=current();boolean write=store.writable(a);LinearLayout connection=card(column);
-  LinearLayout head=horizontal();TextView h=txt("云盘连接",14,true,sub);head.addView(h,new LinearLayout.LayoutParams(0,-2,1));
+  AccountStore.Account a=current();boolean write=store.writable(a);int accountCount=0;try{accountCount=store.list().size();}catch(Exception ignored){}LinearLayout connection=card(column);
+  LinearLayout head=horizontal();TextView h=txt("云盘账户 · "+accountCount+" 个",14,true,sub);head.addView(h,new LinearLayout.LayoutParams(0,-2,1));
   TextView state=txt(a==null?"未配置":"已配置",12,true,accent);state.setPadding(dp(9),dp(5),dp(9),dp(5));state.setBackground(surface(soft,10,0));head.addView(state);connection.addView(head);space(connection,10);
   addText(connection,a==null?"尚未配置云盘":a.name,22,true,fg);space(connection,7);
-  status=txt(a==null?"添加服务商正式提供的 HTTPS WebDAV 地址。":"账号已保存，点击测试连接核实服务状态。",13,false,sub);connection.addView(status);space(connection,15);
-  pair(connection,action(a==null?"配置云盘":"修改配置",R.drawable.ui_settings,true,this::configure),action("测试连接",R.drawable.ui_refresh,false,this::test));
+  status=txt(a==null?"第一步：选择云盘服务，按官方授权方式接入，不用输入账户名称。":"当前账户已保存。点击测试连接核实服务状态。",13,false,sub);connection.addView(status);space(connection,15);
+  pair(connection,action("新增云盘",R.drawable.ui_link,true,this::configure),action("切换 / 管理",R.drawable.ui_settings,false,this::showAccounts));space(connection,9);connection.addView(action("测试当前连接",R.drawable.ui_refresh,false,this::test));
   space(column,22);
 
   section("文件操作",null);
@@ -123,7 +123,7 @@ public class MainActivity extends Activity {
   section("文件管理","读写权限与云端操作");
   LinearLayout manage=card(column);manage.setPadding(dp(12),dp(5),dp(12),dp(5));
   item(manage,R.drawable.ui_shield,"读写权限",write?"已允许当前账号写入":"默认只读，保护云端文件",write?"已开启":"只读",false,this::toggleWrite);divider(manage);
-  item(manage,R.drawable.ui_plusfolder,"新建文件夹","创建于云盘根目录",null,false,this::mkdir);divider(manage);
+  item(manage,R.drawable.ui_plusfolder,"新建文件夹","选择要创建的云盘目录",null,false,this::mkdir);divider(manage);
   item(manage,R.drawable.ui_clock,"待提交 / 失败编辑","查看并恢复本机暂存内容",null,false,this::pending);
   String last=settings.getString("last_write_result","");if(!last.isEmpty()){space(manage,6);addText(manage,last,12,false,sub);space(manage,8);}
   space(column,24);
@@ -134,7 +134,7 @@ public class MainActivity extends Activity {
   item(prefs,R.drawable.ui_refresh,"检查更新","版本与可信更新源","v"+VERSION,false,this::update);divider(prefs);
   item(prefs,R.drawable.ui_help,"使用手册与关于","功能说明与版本信息",null,false,this::help);divider(prefs);
   item(prefs,R.drawable.ui_help,"软件许可与声明","项目非商业许可及第三方版权",null,false,this::thirdPartyNotices);divider(prefs);
-  item(prefs,R.drawable.ui_link,"国内网盘接入","查看目前支持范围",null,false,()->msg("国内网盘","此版本仅支持明确获授权的 HTTPS WebDAV。UC、迅雷、夸克、百度与光鸭未实现直接登录或挂载。不要使用来路不明的 Cookie、验证码、私有接口或他人的应用密钥。"));divider(prefs);
+  item(prefs,R.drawable.ui_link,"国内网盘与 OpenList","官方独立服务及已授权 HTTPS 网关",null,false,this::openListGuide);divider(prefs);
   item(prefs,R.drawable.ui_trash,"移除本机账号","只清除本机凭据，不删除云端文件",null,true,this::remove);
   space(column,17);TextView note=txt("CloudMount 通过 Android 系统文件选择器接入授权云盘，非系统级磁盘挂载。",12,false,sub);note.setGravity(Gravity.CENTER);column.addView(note);
  }
@@ -147,16 +147,25 @@ public class MainActivity extends Activity {
   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(8);p.addView(e,lp);return e;
  }
  void configure(){
-  LinearLayout f=new LinearLayout(this);f.setOrientation(1);f.setPadding(dp(20),0,dp(20),0);
-  AccountStore.Account old=current();EditText n=field(f,"显示名称",old==null?"":old.name,false),u=field(f,"https://服务商地址/webdav/",old==null?"":old.url,false),user=field(f,"用户名（可空）",old==null?"":old.user,false),pass=field(f,"密码（重填）","",true);
-  AlertDialog d=dialog().setTitle("授权 HTTPS WebDAV").setView(form(f)).setMessage("请使用服务商正式提供的地址。保存会替换本机账号；凭据在本机 Android Keystore 加密，不发送给 CloudMount 服务器。").setNegativeButton("取消",null).setPositiveButton("保存",null).create();
-  d.setOnShowListener(v->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{
-   try{
-    String name=n.getText().toString().trim();if(name.isEmpty()||name.length()>100)throw new IllegalArgumentException("请输入有效名称");
-    String url=DavPaths.endpoint(u.getText().toString()).toASCIIString();
-    store.save(new AccountStore.Account(name,url,user.getText().toString(),pass.getText().toString(),DavPaths.epoch()));pass.setText("");chosen=null;CloudDocuments.changed(this);d.dismiss();render();
-   }catch(IllegalArgumentException e){msg("地址无效",e.getMessage());}catch(Exception e){msg("保存失败","无法完成本机加密存储。未确认保存。");}
-  }));d.show();
+  LinearLayout list=vertical();list.setPadding(dp(14),0,dp(14),0);AlertDialog d=dialog().setTitle("选择云盘服务").setMessage("选择服务后按官方方式授权。名称自动生成；不使用 Cookie 或他人的应用密钥。").setView(form(list)).setNegativeButton("取消",null).create();
+  for(ProviderPreset.Item x:ProviderPreset.ALL){item(list,x.usable?R.drawable.ui_folder:R.drawable.ui_link,x.title,x.detail,x.usable?"可连接":"待开通",false,()->{d.dismiss();if(x.usable)configurePreset(x.key,null);else providerUnavailable(x);});divider(list);}d.show();
+ }
+ void openOfficial(String url){try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(ActivityNotFoundException e){msg("浏览器不可用","请在系统浏览器打开官方文档。");}}
+ void providerUnavailable(ProviderPreset.Item p){dialog().setTitle(p.title+" · 暂未直连").setMessage(p.detail+"。Android 需本应用的正规 OAuth 应用资格及已实现的数据接口；桌面授权不能直接复用。现在可使用你已授权的 HTTPS OpenList 网关。不会发起无效登录或读取 Cookie。").setNegativeButton("返回",null).setNeutralButton("官方说明",(d,w)->openOfficial(p.help)).setPositiveButton("连接 OpenList",(d,w)->configurePreset(ProviderPreset.OPENLIST,null)).show();}
+ void openListGuide(){dialog().setTitle("OpenList 聚合 · 安卓").setMessage("可在你控制的设备上按官方说明部署独立 OpenList，或使用官方 OpenList Mobile。请在管理页合法添加自己的网盘并授予 WebDAV 读取权限，再填写已获授权、证书可信的 HTTPS 网关地址。手机不能访问 Windows 的 127.0.0.1；不要将本机管理服务直接暴露公网。CloudMount 不嵌入或自动安装 OpenList，Android 不提供本地盘符。") .setNegativeButton("关闭",null).setNeutralButton("官方移动端",(d,w)->openOfficial("https://doc.oplist.org/ecosystem/official_mobile")).setPositiveButton("连接网关",(d,w)->configurePreset(ProviderPreset.OPENLIST,null)).show();}
+ void showAccounts(){try{java.util.List<AccountStore.Account> accounts=store.list();if(accounts.isEmpty()){configure();return;}String[] labels=new String[accounts.size()];AccountStore.Account current=current();for(int i=0;i<accounts.size();i++){AccountStore.Account a=accounts.get(i);labels[i]=(current!=null&&a.epoch.equals(current.epoch)?"当前 · ":"")+a.name+" · "+(store.writable(a)?"读写":"只读");}dialog().setTitle("本机云账户").setItems(labels,(d,w)->{AccountStore.Account a=accounts.get(w);dialog().setTitle(a.name).setItems(new String[]{"切换至该账户","修改此账户连接","移除该账户"},(x,k)->{if(k==0){try{store.select(a.epoch);chosen=null;CloudDocuments.changed(this);render();}catch(Exception e){msg("未完成","账户切换未确认。");}}else if(k==1)configurePreset(a.provider,a);else removeAccount(a);}).show();}).setNegativeButton("关闭",null).setPositiveButton("新增",(d,w)->configure()).show();}catch(Exception e){msg("无法读取账户","本机加密账户读取失败，未改动已有数据。");}}
+ void configurePreset(String provider,AccountStore.Account old){
+  ProviderPreset.Item service=ProviderPreset.find(provider);if(!service.usable){providerUnavailable(service);return;}
+  LinearLayout f=vertical();f.setPadding(dp(20),0,dp(20),0);String initial=old!=null?old.url:ProviderPreset.NUTSTORE.equals(provider)?ProviderPreset.NUTSTORE_URL:"";EditText u=field(f,"https://你的已授权网关地址",initial,false);if(ProviderPreset.NUTSTORE.equals(provider)){u.setEnabled(false);}
+  EditText user=field(f,ProviderPreset.NUTSTORE.equals(provider)?"坚果云账户":ProviderPreset.OPENLIST.equals(provider)?"OpenList 专用用户":"授权用户名（可空）",old==null?"":old.user,false),pass=field(f,ProviderPreset.NUTSTORE.equals(provider)?"官方第三方应用密码":"授权密码（重填）","",true);
+  String help=ProviderPreset.OPENLIST.equals(provider)?"自动补全 /dav/；填写服务商已授权的 HTTPS 网关和 WebDAV 专用用户，不是各云盘登录密码。":ProviderPreset.NUTSTORE.equals(provider)?"地址自动填入；在坚果云安全选项生成应用密码，不要使用普通登录密码。":"仅连接服务商正式提供且证书可信的 HTTPS WebDAV。";
+  AlertDialog d=dialog().setTitle(service.title).setView(form(f)).setMessage(help+"\n账户名称自动生成。连接检测成功才保存；凭据只在本机 Android Keystore 加密。"+(old==null?"":"修改连接会撤销旧文档标识和旧写授权，未提交编辑仍可导出。")).setNegativeButton("取消",null).setNeutralButton("官方帮助",null).setPositiveButton("连接并保存",null).create();
+  d.setOnShowListener(v->{d.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(w->openOfficial(service.help));d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{
+   final String url;try{url=ProviderPreset.endpoint(provider,u.getText().toString()).toASCIIString();}catch(IllegalArgumentException e){msg("地址无效",e.getMessage());return;}
+   final String username=user.getText().toString(),password=pass.getText().toString();if((ProviderPreset.OPENLIST.equals(provider)||ProviderPreset.NUTSTORE.equals(provider))&&(username.isEmpty()||password.isEmpty())){msg("授权信息不完整","请输入已授权的用户名和应用/网关密码。");return;}
+   d.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);d.setTitle("正在核对连接…");java.util.concurrent.atomic.AtomicBoolean cancelled=new java.util.concurrent.atomic.AtomicBoolean(false);d.setOnDismissListener(x->cancelled.set(true));
+   worker.execute(()->{try{java.util.List<String> names=new java.util.ArrayList<>();for(AccountStore.Account a:store.list())names.add(a.name);String name=old==null?ProviderPreset.autoName(provider,names):old.name;AccountStore.Account a=new AccountStore.Account(name,url,username,password,DavPaths.epoch(),provider);DavClient client=new DavClient(a);int count=client.list(client.base).size();runOnUiThread(()->{if(cancelled.get()||!d.isShowing())return;try{if(old==null)store.save(a);else store.replace(old.epoch,a);pass.setText("");chosen=null;CloudDocuments.changed(this);d.dismiss();render();setStatus("连接成功 · 读取 "+count+" 个项目。默认只读。点击浏览云盘文件即可使用。");}catch(Exception e){d.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true);d.setTitle(service.title);msg("保存失败","本机加密存储未确认，已有账户未删除。");}});}catch(Exception ex){runOnUiThread(()->{if(cancelled.get()||!d.isShowing())return;d.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true);d.setTitle(service.title);msg("连接未确认","请检查 HTTPS 证书、地址、网关授权和网络。未保存此次账号。");});}});
+  });});d.show();
  }
  void test(){
   AccountStore.Account a=current();if(a==null){msg("尚未配置","先添加 WebDAV 配置。");return;}setStatus("正在测试连接…");
@@ -168,12 +177,8 @@ public class MainActivity extends Activity {
   i.putExtra(DocumentsContract.EXTRA_INITIAL_URI,DocumentsContract.buildDocumentUri(CloudDocuments.AUTHORITY,DavPaths.id(a.epoch,DavPaths.endpoint(a.url))));
   try{startActivityForResult(i,21);}catch(ActivityNotFoundException e){msg("文件选择器不可用","系统未提供文件选择器。");}
  }
- void remove(){
-  if(!store.prefs.contains("blob")){msg("未配置","没有已保存的云盘。");return;}
-  dialog().setTitle("移除本机账号？").setMessage("清除凭据和文档授权标识，不删除云端任何文件。").setNegativeButton("取消",null).setPositiveButton("移除",(d,w)->{
-   try{store.remove();chosen=null;CloudDocuments.changed(this);render();}catch(Exception e){msg("未完成","本机账号清除未确认。");}
-  }).show();
- }
+ void remove(){AccountStore.Account a=current();if(a==null){msg("未配置","没有已保存的云盘。");return;}removeAccount(a);}
+ void removeAccount(AccountStore.Account a){dialog().setTitle("移除本机账号？").setMessage(a.name+"\n只清除该账号凭据和文档授权标识，不删除云端任何文件；其他账号及未提交编辑保留。").setNegativeButton("取消",null).setPositiveButton("移除",(d,w)->{try{store.remove(a.epoch);chosen=null;CloudDocuments.changed(this);render();}catch(Exception e){msg("未完成","本机账号清除未确认。");}}).show();}
  void theme(){String[] a={"系统","浅色","深色"};String old=settings.getString("theme","系统");int initial=old.equals("浅色")?1:old.equals("深色")?2:0;int[] choice={initial};dialog().setTitle("选择主题").setSingleChoiceItems(a,initial,(d,w)->choice[0]=w).setNegativeButton("取消",null).setPositiveButton("应用",(d,w)->{settings.edit().putString("theme",a[choice[0]]).apply();render();}).show();}
  void update(){
   LinearLayout f=new LinearLayout(this);f.setOrientation(1);f.setPadding(dp(20),0,dp(20),0);
@@ -196,19 +201,21 @@ public class MainActivity extends Activity {
    startActivityForResult(i,23);
   });}catch(Exception e){runOnUiThread(()->setStatus("下载失败或 SHA-256 不匹配，未保留无效安装包。"));}});
  }
- void help(){msg("关于 CloudMount v"+VERSION,"Android 8.0+；添加已授权 HTTPS WebDAV，点击测试连接，再从系统文件选择器打开 CloudMount 来源。可选择文件交给其他应用，或下载到系统选定的位置。默认只读；开启读写后支持条件上传、编辑、重命名和删除文件，以及创建文件夹。编辑暂存本机，关闭后尝试提交；失败保留在待提交/失败编辑，可导出。强 ETag 不可用则拒绝覆盖。不支持递归删除目录。凭据由 Android Keystore 加密，移除账号不删除云文件。\n\nv1.2.3：公共源码首版，非商业许可证；v1.2.2：补充第三方版权和许可声明。v1.2.1：统一深色主题、系统栏和输入框。v1.2.0：重做手机界面、分组操作、新图标与浅色／深色主题。v1.1.0：新增明确授权的读写操作、冲突保护及失败恢复。大文件预览取决于对方应用是否支持流式读取；本程序不提供系统级挂载。");}
+ void help(){msg("关于 CloudMount v"+VERSION,"Android 8.0+；点击新增云盘选择 OpenList / 坚果云 / 通用 HTTPS WebDAV，名称自动生成，多账号各自显示为 SAF 文件来源。官方专用 OAuth 仍待本应用开通。可选择文件交给其他应用，或下载到系统选定的位置。默认只读；开启读写后支持条件上传、编辑、重命名和删除文件，以及创建文件夹。编辑暂存本机，关闭后尝试提交；失败保留在待提交/失败编辑，可导出。强 ETag 不可用则拒绝覆盖。不支持递归删除目录。凭据由 Android Keystore 加密，移除账号不删除云文件。\n\nv2.0.0：多账号、自动命名、OpenList HTTPS 预设、独立写授权、系统目录选择；v1.2.3：公共源码首版，非商业许可证；v1.2.2：补充第三方版权和许可声明。v1.2.1：统一深色主题、系统栏和输入框。v1.2.0：重做手机界面、分组操作、新图标与浅色／深色主题。v1.1.0：新增明确授权的读写操作、冲突保护及失败恢复。大文件预览取决于对方应用是否支持流式读取；本程序不提供系统级挂载。");}
  void download(){if(chosen==null){msg("没有选中文件","请先从系统文件选择器选择一个文件。");return;}Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT).setType(chosenMime==null?"application/octet-stream":chosenMime).addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,chosenName==null?"CloudMount-download":chosenName);startActivityForResult(i,22);}
  @Override protected void onActivityResult(int request,int result,Intent data){
   super.onActivityResult(request,result,data);if(result!=RESULT_OK||data==null||data.getData()==null)return;
   if(request==21){
    Uri u=data.getData();if(!CloudDocuments.AUTHORITY.equals(u.getAuthority())){msg("请选择 CloudMount 文件","请从 CloudMount 文档来源选择文件。");return;}
-   chosen=u;chosenMime=getContentResolver().getType(u);chosenName="CloudMount-download";
+   try{AccountStore.Account a=store.byDocument(DocumentsContract.getDocumentId(u));if(a==null)throw new Exception();store.select(a.epoch);}catch(Exception ex){msg("文档授权失效","请选择仍已配置的 CloudMount 文件。");return;}chosen=u;chosenMime=getContentResolver().getType(u);chosenName="CloudMount-download";
    try(android.database.Cursor c=getContentResolver().query(u,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)){if(c!=null&&c.moveToFirst())chosenName=c.getString(0);}catch(Exception ignored){}
-   dialog().setTitle(chosenName).setItems(new String[]{"交给其他应用打开","下载到指定位置","编辑云端文件","重命名文件","删除文件"},(d,w)->{if(w==1)download();else if(w==2)editChosen();else if(w==3)renameChosen();else if(w==4)deleteChosen();else{try{startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(chosen,chosenMime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));}catch(Exception e){msg("无法打开","没有支持此文件类型的应用，可先下载。");}}}).show();
+   render();dialog().setTitle(chosenName).setItems(new String[]{"交给其他应用打开","下载到指定位置","编辑云端文件","重命名文件","删除文件"},(d,w)->{if(w==1)download();else if(w==2)editChosen();else if(w==3)renameChosen();else if(w==4)deleteChosen();else{try{startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(chosen,chosenMime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));}catch(Exception e){msg("无法打开","没有支持此文件类型的应用，可先下载。");}}}).show();
   }else if(request==24){
    Uri local=data.getData();String name="upload-file";
    try(android.database.Cursor c=getContentResolver().query(local,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)){if(c!=null&&c.moveToFirst())name=c.getString(0);}catch(Exception ignored){}
-   confirmUpload(local,name);
+   AccountStore.Account a=requireWrite();if(a==null)return;pendingUpload=local;pendingUploadName=name;pendingUploadEpoch=a.epoch;chooseCloudFolder(a,26);
+  }else if(request==26&&pendingUpload!=null){try{AccountStore.Account a=store.byEpoch(pendingUploadEpoch);String id=DocumentsContract.getTreeDocumentId(data.getData());if(a==null||!CloudDocuments.AUTHORITY.equals(data.getData().getAuthority())||!store.writable(a)||DavPaths.decode(a.epoch,DavPaths.endpoint(a.url),id)==null)throw new Exception();confirmUpload(pendingUpload,pendingUploadName,a,id);}catch(Exception e){msg("目录无效","请选择同一已授权 CloudMount 云盘目录。");}finally{pendingUpload=null;pendingUploadName=null;pendingUploadEpoch=null;}
+  }else if(request==28){try{AccountStore.Account a=current();String id=DocumentsContract.getTreeDocumentId(data.getData());if(a==null||!CloudDocuments.AUTHORITY.equals(data.getData().getAuthority())||!store.writable(a)||DavPaths.decode(a.epoch,DavPaths.endpoint(a.url),id)==null)throw new Exception();mkdirAt(a,id);}catch(Exception e){msg("目录无效","请选择当前已授权 CloudMount 云盘目录。");}
   }else if(request==25&&exportEdit!=null){
    PendingWrites.Edit e=exportEdit;Uri to=data.getData();worker.execute(()->{String r;try(InputStream in=new FileInputStream(e.data);OutputStream out=getContentResolver().openOutputStream(to,"w")){if(out==null)throw new IOException();WebDavWrites.copyBounded(in,out);r="暂存内容已导出，云端未改变。";}catch(Exception err){r="导出失败，暂存仍保留。";}String finalR=r;runOnUiThread(()->setStatus(finalR));});
   }else if(request==23&&verifiedAPK!=null){
@@ -231,17 +238,18 @@ public class MainActivity extends Activity {
     .setNegativeButton("取消",null).setPositiveButton(enable?"明确开启":"关闭读写",(d,w)->{try{store.setWritable(a,enable);CloudDocuments.changed(this);render();}catch(Exception err){msg("未完成","未能更新读写授权。");}}).show();
  }
  void chooseUpload(){if(requireWrite()==null)return;startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE),24);}
- void confirmUpload(Uri local,String name){
-  AccountStore.Account a=requireWrite();if(a==null)return;
+ void chooseCloudFolder(AccountStore.Account a,int request){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).putExtra(DocumentsContract.EXTRA_INITIAL_URI,DocumentsContract.buildDocumentUri(CloudDocuments.AUTHORITY,DavPaths.id(a.epoch,DavPaths.endpoint(a.url))));try{startActivityForResult(i,request);}catch(Exception e){msg("目录选择不可用","请使用系统文件选择器支持云端目录选择的设备。");}}
+ void confirmUpload(Uri local,String name,AccountStore.Account a,String parentId){
+  if(!store.writable(a))return;
   LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(dp(20),0,dp(20),0);EditText n=field(l,"上传文件名",name,false);
-  dialog().setTitle("上传到云盘根目录").setMessage("仅新增文件，重名时拒绝覆盖。").setView(form(l)).setNegativeButton("取消",null).setPositiveButton("上传",(d,w)->{
+  dialog().setTitle("上传到所选云盘目录").setMessage("仅新增文件，重名时拒绝覆盖。").setView(form(l)).setNegativeButton("取消",null).setPositiveButton("上传",(d,w)->{
    String targetName=n.getText().toString();setStatus("正在暂存并上传文件…");
    worker.execute(()->{
     File tmp=null;String r;
     try{
 
      WebDavWrites client=new WebDavWrites(DavClient.HTTP,DavPaths.endpoint(a.url),a.user,a.pass);
-     java.net.URI target=WebDavWrites.child(client.base,client.base,targetName,false);
+     java.net.URI target=WebDavWrites.child(client.base,DavPaths.decode(a.epoch,client.base,parentId),targetName,false);
      tmp=File.createTempFile("upload-",".tmp",getCacheDir());try(InputStream in=getContentResolver().openInputStream(local);OutputStream out=new FileOutputStream(tmp)){if(in==null)throw new IOException("无法读取本机文件");WebDavWrites.copyBounded(in,out);}
      if(!store.writable(a))throw new IOException("读写授权已经关闭");client.put(target,tmp,null);CloudDocuments.changed(this);r="上传成功。";
     }catch(Exception err){r="上传未确认："+(err instanceof IOException?err.getMessage():"请检查云盘连接");}finally{if(tmp!=null)tmp.delete();}
@@ -249,9 +257,10 @@ public class MainActivity extends Activity {
    });
   }).show();
  }
- void mkdir(){
-  AccountStore.Account a=requireWrite();if(a==null)return;LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(dp(20),0,dp(20),0);EditText n=field(l,"新文件夹名称","",false);
-  dialog().setTitle("新建云端文件夹").setView(form(l)).setNegativeButton("取消",null).setPositiveButton("创建",(d,w)->{String name=n.getText().toString();worker.execute(()->{String r;try{WebDavWrites client=new WebDavWrites(DavClient.HTTP,DavPaths.endpoint(a.url),a.user,a.pass);if(!store.writable(a))throw new IOException("读写授权已关闭");client.mkdir(WebDavWrites.child(client.base,client.base,name,true));CloudDocuments.changed(this);r="文件夹已创建。";}catch(Exception e){r="未创建："+e.getMessage();}String v=r;runOnUiThread(()->setStatus(v));});}).show();
+ void mkdir(){AccountStore.Account a=requireWrite();if(a!=null)chooseCloudFolder(a,28);}
+ void mkdirAt(AccountStore.Account a,String parentId){
+  if(!store.writable(a))return;LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(dp(20),0,dp(20),0);EditText n=field(l,"新文件夹名称","",false);
+  dialog().setTitle("新建云端文件夹").setView(form(l)).setNegativeButton("取消",null).setPositiveButton("创建",(d,w)->{String name=n.getText().toString();worker.execute(()->{String r;try{WebDavWrites client=new WebDavWrites(DavClient.HTTP,DavPaths.endpoint(a.url),a.user,a.pass);if(!store.writable(a))throw new IOException("读写授权已关闭");client.mkdir(WebDavWrites.child(client.base,DavPaths.decode(a.epoch,client.base,parentId),name,true));CloudDocuments.changed(this);r="文件夹已创建。";}catch(Exception e){r="未创建："+e.getMessage();}String v=r;runOnUiThread(()->setStatus(v));});}).show();
  }
  void editChosen(){
   if(requireWrite()==null||chosen==null)return;
@@ -274,7 +283,7 @@ public class MainActivity extends Activity {
   dialog().setTitle("暂存编辑（未确认提交请保留）").setItems(labels,(d,k)->{
    PendingWrites.Edit e=edits.get(k);dialog().setTitle("编辑暂存").setMessage("状态："+e.state+"\n"+e.message+"\n导出只复制本机文件，不改云端。如云端版本已变化，请人工合并。").setItems(new String[]{"导出暂存副本","重试失败提交（仅原版本）"},(x,w)->{
     if(w==0){exportEdit=e;startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/octet-stream").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,"CloudMount-recovered-"+e.key.substring(0,8)),25);}
-    else{if(!"failed".equals(e.state)||requireWrite()==null){msg("暂不能重试","仅失败状态且已授权读写的文件可重试；其他状态建议导出。");return;}worker.execute(()->{String r;try{manager.commit(e);r="云端已确认提交。";}catch(Exception err){r="仍未提交，暂存保留："+err.getMessage();}String v=r;runOnUiThread(()->setStatus(v));});}
+    else{if(!"failed".equals(e.state)){msg("暂不能重试","仅失败状态且原账号已授权读写的文件可重试；其他状态建议导出。");return;}worker.execute(()->{String r;try{manager.commit(e);r="云端已确认提交。";}catch(Exception err){r="仍未提交，暂存保留："+err.getMessage();}String v=r;runOnUiThread(()->setStatus(v));});}
    }).show();
   }).show();
  }

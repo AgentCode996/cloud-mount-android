@@ -53,7 +53,7 @@ final class PendingWrites {
  void commit(Edit e)throws IOException{
   synchronized(LOCK){if(!COMMITTING.add(e.key))throw new IOException("该文件正在上传");}
    try{
-    AccountStore.Account a=store.load();if(a==null||!store.writable(a))throw new IOException("读写授权已关闭，暂存文件保留。");
+    AccountStore.Account a=store.byDocument(e.id);if(a==null||!store.writable(a))throw new IOException("读写授权已关闭，暂存文件保留。");
     URI base=DavPaths.endpoint(a.url),u=DavPaths.decode(a.epoch,base,e.id);if(u==null)throw new IOException("账号已变更，暂存文件保留。");
     if(!e.data.isFile())throw new IOException("暂存文件不存在");
     WebDavWrites.checkEditSize(e.data.length(),e.originalSize);

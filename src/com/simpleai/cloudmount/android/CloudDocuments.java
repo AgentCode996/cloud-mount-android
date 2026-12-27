@@ -21,8 +21,8 @@ public class CloudDocuments extends DocumentsProvider{
  static final ExecutorService READERS=Executors.newFixedThreadPool(3);
  AccountStore store;
  @Override public boolean onCreate(){store=new AccountStore(getContext());return true;}
- AccountStore.Account account() throws FileNotFoundException{
-  try{AccountStore.Account a=store.load();if(a==null)throw new Exception();return a;}catch(Exception e){throw new FileNotFoundException("云盘未配置或已移除");}
+ AccountStore.Account account(String id) throws FileNotFoundException{
+  try{AccountStore.Account a=store.byDocument(id);if(a==null)throw new Exception();return a;}catch(Exception e){throw new FileNotFoundException("云盘未配置或已移除");}
  }
  static void changed(Context c){c.getContentResolver().notifyChange(DocumentsContract.buildRootsUri(AUTHORITY),null);}
  static URI decode(AccountStore.Account a,String id)throws FileNotFoundException{
@@ -31,30 +31,30 @@ public class CloudDocuments extends DocumentsProvider{
  @Override public Cursor queryRoots(String[] projection){
   MatrixCursor c=new MatrixCursor(projection==null?ROOT_COLS:projection);
   try{
-   AccountStore.Account a=account();MatrixCursor.RowBuilder row=c.newRow();
+   for(AccountStore.Account a:store.list()){MatrixCursor.RowBuilder row=c.newRow();
    row.add(DocumentsContract.Root.COLUMN_ROOT_ID,a.epoch);row.add(DocumentsContract.Root.COLUMN_DOCUMENT_ID,DavPaths.id(a.epoch,DavPaths.endpoint(a.url)));
    row.add(DocumentsContract.Root.COLUMN_TITLE,"CloudMount · "+a.name);row.add(DocumentsContract.Root.COLUMN_SUMMARY,"HTTPS WebDAV · "+(store.writable(a)?"读写":"只读"));
-   row.add(DocumentsContract.Root.COLUMN_FLAGS,DocumentsContract.Root.FLAG_SUPPORTS_IS_CHILD|(store.writable(a)?DocumentsContract.Root.FLAG_SUPPORTS_CREATE:0));row.add(DocumentsContract.Root.COLUMN_MIME_TYPES,"*/*");row.add(DocumentsContract.Root.COLUMN_ICON,com.simpleai.cloudmount.android.R.drawable.ic_cloud);
-  }catch(FileNotFoundException ignored){}
+   row.add(DocumentsContract.Root.COLUMN_FLAGS,DocumentsContract.Root.FLAG_SUPPORTS_IS_CHILD|(store.writable(a)?DocumentsContract.Root.FLAG_SUPPORTS_CREATE:0));row.add(DocumentsContract.Root.COLUMN_MIME_TYPES,"*/*");row.add(DocumentsContract.Root.COLUMN_ICON,com.simpleai.cloudmount.android.R.drawable.ic_cloud);}
+  }catch(Exception ignored){}
   return c;
  }
  void add(MatrixCursor c,AccountStore.Account a,DavClient.Entry e){
   MatrixCursor.RowBuilder row=c.newRow();row.add(DocumentsContract.Document.COLUMN_DOCUMENT_ID,DavPaths.id(a.epoch,e.uri));row.add(DocumentsContract.Document.COLUMN_DISPLAY_NAME,e.name);row.add(DocumentsContract.Document.COLUMN_MIME_TYPE,DavClient.mime(e));row.add(DocumentsContract.Document.COLUMN_SIZE,e.dir?null:e.size);row.add(DocumentsContract.Document.COLUMN_FLAGS,store.writable(a)?(e.dir?DocumentsContract.Document.FLAG_DIR_SUPPORTS_CREATE:DocumentsContract.Document.FLAG_SUPPORTS_WRITE|DocumentsContract.Document.FLAG_SUPPORTS_DELETE|DocumentsContract.Document.FLAG_SUPPORTS_RENAME):0);
  }
  @Override public Cursor queryDocument(String id,String[] projection)throws FileNotFoundException{
-  AccountStore.Account a=account();URI u=decode(a,id);DavClient.Entry e=new DavClient.Entry();e.uri=u;e.dir=u.getRawPath().endsWith("/");
+  AccountStore.Account a=account(id);URI u=decode(a,id);DavClient.Entry e=new DavClient.Entry();e.uri=u;e.dir=u.getRawPath().endsWith("/");
   String s=u.getPath();if(s.endsWith("/"))s=s.substring(0,s.length()-1);e.name=u.equals(DavPaths.endpoint(a.url))?a.name:s.substring(s.lastIndexOf('/')+1);
   MatrixCursor c=new MatrixCursor(projection==null?DOC_COLS:projection);add(c,a,e);return c;
  }
  @Override public Cursor queryChildDocuments(String id,String[] projection,String sort)throws FileNotFoundException{
-  AccountStore.Account a=account();URI u=decode(a,id);MatrixCursor c=new MatrixCursor(projection==null?DOC_COLS:projection);
+  AccountStore.Account a=account(id);URI u=decode(a,id);MatrixCursor c=new MatrixCursor(projection==null?DOC_COLS:projection);
   try{for(DavClient.Entry e:new DavClient(a).list(u))add(c,a,e);return c;}catch(IOException e){throw new FileNotFoundException(e.getMessage());}
  }
  @Override public boolean isChildDocument(String parent,String child){
-  try{AccountStore.Account a=account();URI p=decode(a,parent),c=decode(a,child);String base=p.getRawPath();if(!base.endsWith("/"))base+="/";return c.getRawPath().startsWith(base)&&!c.getRawPath().equals(base);}catch(Exception e){return false;}
+  try{AccountStore.Account a=account(parent);URI p=decode(a,parent),c=decode(a,child);String base=p.getRawPath();if(!base.endsWith("/"))base+="/";return c.getRawPath().startsWith(base)&&!c.getRawPath().equals(base);}catch(Exception e){return false;}
  }
  @Override public ParcelFileDescriptor openDocument(String id,String mode,CancellationSignal signal)throws FileNotFoundException{
-  AccountStore.Account a=account();URI u=decode(a,id);if(!"r".equals(mode))return openWrite(a,u,id,mode,signal);if(u.getRawPath().endsWith("/"))throw new FileNotFoundException("目录不能下载");
+  AccountStore.Account a=account(id);URI u=decode(a,id);if(!"r".equals(mode))return openWrite(a,u,id,mode,signal);if(u.getRawPath().endsWith("/"))throw new FileNotFoundException("目录不能下载");
   try{
    ParcelFileDescriptor[] pair=ParcelFileDescriptor.createReliablePipe();
    if(signal!=null)signal.setOnCancelListener(()->{try{pair[1].closeWithError("下载已取消");}catch(IOException ignored){}});
@@ -74,13 +74,13 @@ public class CloudDocuments extends DocumentsProvider{
  }
  void docChanged(String id){changed(getContext());getContext().getContentResolver().notifyChange(DocumentsContract.buildDocumentUri(AUTHORITY,id),null);}
  @Override public String createDocument(String parent,String mime,String name)throws FileNotFoundException{
-  AccountStore.Account a=account();URI dir=decode(a,parent);WebDavWrites w=writer(a);
+  AccountStore.Account a=account(parent);URI dir=decode(a,parent);WebDavWrites w=writer(a);
   if(!dir.getRawPath().endsWith("/"))throw new FileNotFoundException("目标不是目录");
   boolean folder=DocumentsContract.Document.MIME_TYPE_DIR.equals(mime);
   try{URI target=WebDavWrites.child(w.base,dir,name,folder);if(folder)w.mkdir(target);else w.empty(target);docChanged(parent);return DavPaths.id(a.epoch,target);}catch(IOException e){throw new FileNotFoundException(e.getMessage());}
  }
  @Override public String renameDocument(String id,String name)throws FileNotFoundException{
-  AccountStore.Account a=account();URI u=decode(a,id);WebDavWrites w=writer(a);
+  AccountStore.Account a=account(id);URI u=decode(a,id);WebDavWrites w=writer(a);
   try{
    URI parent=u.resolve(".");URI target=WebDavWrites.child(w.base,parent,name,false);
    WebDavWrites.Meta m=w.head(u); if(!store.writable(a))throw new IOException("读写授权已关闭");
@@ -88,7 +88,7 @@ public class CloudDocuments extends DocumentsProvider{
   }catch(IOException e){throw new FileNotFoundException(e.getMessage());}
  }
  @Override public void deleteDocument(String id)throws FileNotFoundException{
-  AccountStore.Account a=account();URI u=decode(a,id);WebDavWrites w=writer(a);
+  AccountStore.Account a=account(id);URI u=decode(a,id);WebDavWrites w=writer(a);
   try{WebDavWrites.Meta m=w.head(u);if(!store.writable(a))throw new IOException("读写授权已关闭");w.delete(u,m.etag);docChanged(id);docChanged(DavPaths.id(a.epoch,u.resolve(".")));}catch(IOException e){throw new FileNotFoundException(e.getMessage());}
  }
  ParcelFileDescriptor openWrite(AccountStore.Account a,URI u,String id,String mode,CancellationSignal signal)throws FileNotFoundException{

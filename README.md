@@ -1,7 +1,25 @@
-# CloudMount Android 云盘挂载 v1.2.3（稳定维护版）
+# CloudMount Android 云盘挂载 v2.0.0（多账户开发候选）
 
 正式公开源码：[AgentCode996/cloud-mount-android](https://github.com/AgentCode996/cloud-mount-android)；问题反馈：[Issues](https://github.com/AgentCode996/cloud-mount-android/issues)。公开源码仓库并非自动更新服务，默认更新源仍未配置。
 Android 8.0 及以上，使用系统 SAF 文档提供者将已获授权的 HTTPS WebDAV 显示为系统文件选择器中的云盘来源。**这是 Android 文件选择器接入，不是 root、系统级盘符、内核挂载或后台常驻网络磁盘。** 默认只读；仅在用户明确开启当前账号的读写授权后，支持标准 WebDAV 文件操作。
+
+## 2.0.0 新手使用：选择云盘、多账号、系统文件位置
+
+1. 打开「新增云盘」选择服务。OpenList 聚合、坚果云、通用 WebDAV 已实现；自动生成账号名，无需输入内部别名。坚果云地址自动设置为官方 HTTPS WebDAV，使用官方生成的第三方应用密码。
+2. OpenList：在自己控制且已经合法授权的 **HTTPS** OpenList 网关上添加云存储、设置专用 WebDAV 读取权限，App 自动补全 `/dav/`。可通过 App 官方说明打开 [OpenList Mobile](https://doc.oplist.org/ecosystem/official_mobile) 或官方部署文档；OpenList 是独立 AGPL-3.0 应用，不嵌入或自动安装。在手机上不能访问 Windows 的 `127.0.0.1`，不自动将管理端口暴露公网。请使用合法、证书可信的 HTTPS 网关。
+3. 输入授权凭据，先核对连接成功再保存；同时支持最多100个独立账号。所有凭据、选中账户及各账号的写入授权均使用原 Android Keystore AES-GCM 加密保存在本机，旧1.x单账号数据兼容迁移；新账号默认只读。切换或移除其中一个不影响其他账户。修改账户连接将撤销旧文档ID及写权限，失败编辑暂存仍可导出。
+4. 点「浏览云盘文件」，从 Android 原生 SAF 文件选择器选择该账号根；所有已配置账号各自显示为独立系统文档来源。无需Root、不提供Windows盘符或系统级文件系统挂载。
+5. 明确开启当前账号读写后，上传文件需要选择本地文件和目标云盘目录，新建目录也由系统目录选择器选位置；编辑、重命名、删除保留条件冲突保护及确认。若后端不支持强 ETag 或所需条件，拒绝覆盖/删除；OpenList 不同存储可能能力不同，不宣称全支持。SAF 编辑失败保留本机暂存，可导出或按原账号、原版本明确重试。
+
+### 官方直接授权状态（未开通不冒充）
+- [Microsoft OneDrive Android](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-mobile-app-android-sign-in) 需要本应用的 Microsoft Entra client ID、包名/签名回调与申请的合法 Graph 权限。
+- [Google Drive Android](https://developers.google.com/workspace/guides/create-credentials) 需要 Android OAuth client ID、签名 SHA1 及相应 [Drive 权限审核](https://developers.google.com/workspace/drive/api/guides/api-specific-auth)。桌面 rclone 的客户端或其他应用 ID 不可直接复用。
+- [Dropbox OAuth](https://developers.dropbox.com/oauth-guide) 需要本应用 App Key、受支持的 PKCE/回调及对应数据访问权限。
+- 光鸭官方合作仍待开通；夸克、迅雷、UC、百度均未直接实现。只能连接用户自己合法授权的 OpenList HTTPS 网关或服务商正式 WebDAV。应用不抓 Cookie、不发伪授权请求、不使用他人应用密钥。上述专用直接授权选项明确显示「待开通」，非已支持直连。
+
+### 验收状态
+已完成实际 Android API35 资源/Java/DEX及 APK构建和签名检查，26项新账户、HTTPS预设、文档 epoch 与独立写授权测试，17项原路径检查、21项真实回环 TLS WebDAV 读写冲突、20项主题对比度，共84项。未接入真实云账号；无 Android 真机/模拟器，实际 Keystore 旧数据升级、系统 SAF 目录选择、手机界面、更新入口待实机验收。
+
 
 ## 公开源码与许可
 
@@ -12,7 +30,7 @@ Android 8.0 及以上，使用系统 SAF 文档提供者将已获授权的 HTTPS
 本仓库是基于 v1.2.2 稳定维护版本重新整理的独立公共源码快照。原私有开发历史及光鸭官方接入实验候选均不包含在本公共稳定版；不支持上述国内网盘直接登录，只提供已授权 HTTPS WebDAV。
 
 ## 安装与使用
-1. 获取可信发布包 `CloudMount-Android-v1.2.3.apk`，核对发行 SHA-256，通过 Android 系统安装流程安装；不需要 root，不获取全部文件访问权限。
+1. 获取可信发布包 `CloudMount-Android-v2.0.0.apk`，核对发行 SHA-256，通过 Android 系统安装流程安装；不需要 root，不获取全部文件访问权限。
 2. 「添加 / 修改 WebDAV 账号」填写服务商正式提供的 HTTPS 地址、显示名称、用户名和密码（有些服务不需要用户名）。设置凭据经过 Android Keystore AES-GCM 加密，不备份至系统云端，不写入日志，无 CloudMount 服务器。
 3. 点击「测试连接」。通过系统文件选择器进入 CloudMount 文档来源，浏览并选择文件。在 app 内可交给兼容的其他应用打开，也可选择下载至指定文件位置。
 4. 在 Android 系统文件选择器支持 SAF 的其他应用中，可以选择 CloudMount 云盘来源。对方应用必须支持 SAF；读取为流式，写入为本机暂存并条件提交，不是持续双向同步。
@@ -22,8 +40,8 @@ Android 8.0 及以上，使用系统 SAF 文档提供者将已获授权的 HTTPS
 8. 仅需 Internet 权限。不请求设备管理员、Root、读写所有文件、后台启动或安装未知应用权限。Android 安装 APK 时可能提示允许当前来源，核对可信签名和 SHA-256，不要关闭系统安全保护。
 
 ## 读写、暂存与冲突保护（v1.1.0）
-- 在主界面明确开启「读写模式」后，CloudMount 和 Android 系统明确授予写权限的其他 SAF 客户端可以操作当前已授权 WebDAV 账号。替换账号、移除账号或关闭读写会撤销后续操作权限；已执行的远端操作无法自动撤销。v1.0 升级保留原有账号和主题，新增读写默认关闭。
-- 主界面支持上传单个文件到云盘根目录、新建根目录下的文件夹；系统文件选择器允许在其支持的目标目录创建文件或文件夹。上传和创建文件使用条件新建（If-None-Match: *），不覆盖已存在同名文件。
+- 在主界面明确开启「读写模式」后，CloudMount 和 Android 系统明确授予写权限的其他 SAF 客户端可以操作当前已授权 WebDAV 账号。替换或移除某账号、关闭该账号读写会撤销其后续操作权限，其他账号不受影响；已执行的远端操作无法自动撤销。v1.0 升级保留原有账号和主题，新增读写默认关闭。
+- 主界面支持上传单个文件到所选云盘目录、在所选目录新建文件夹；系统 SAF 文件选择器负责定位账号的目标目录。上传和创建文件使用条件新建（If-None-Match: *），不覆盖已存在同名文件。
 - 从 CloudMount 来源选择云文件，选择「编辑云端文件」交给支持 ACTION_EDIT/SAF 的应用；Android 将写入指向私有本机暂存，在应用正常关闭文件后异步尝试上传。请回到「待提交 / 失败编辑」检查结果，第三方编辑器关闭文件不代表云端提交完成。
 - 编辑现有文件必须有强 ETag；读取原内容、上传、删除和重命名都使用条件检查，避免覆盖其他设备的新版本。拒绝把空文件覆盖既有非空/大小未知的文件，读写暂存上限512 MiB。重命名目标不覆盖。
 - 如果提交遇网络中断、授权关闭、同名/版本冲突、服务器拒绝等，保留私有暂存文件。在「待提交 / 失败编辑」可导出副本，或明确重试失败提交（仍使用原始 ETag）。应用异常退出后可能有未确认编辑，先导出暂存并核对云端。云端确认提交后才删除本机暂存。卸载应用会删除其私有暂存，故请先导出所有重要未完成文件。
@@ -38,7 +56,7 @@ UC 网盘、迅雷云盘、夸克网盘、百度网盘、光鸭云盘均未实�
 默认未配置更新源。在「检查更新 / 更新源」填写自己信任的 HTTPS JSON 清单。支持检查三段版本号、查看发行说明和包大小、确认下载、核对 SHA-256 和文件大小。错误下载不保留；成功后通过系统选择位置保存 APK，用户再让系统验证签名并手动安装。只信任已知发行者，哈希不证明发行者身份。此版本没有已配置或发布的远程更新源。
 清单格式例（非真实站点）：
 ```json
-{"version":"1.2.3","notes":"中文更新说明","url":"https://trusted.example/CloudMount-Android-v1.2.3.apk","sha256":"填写实际64位十六进制SHA256","size":123456}
+{"version":"2.0.0","notes":"中文更新说明","url":"https://trusted.example/CloudMount-Android-v2.0.0.apk","sha256":"填写实际64位十六进制SHA256","size":123456}
 ```
 未来升级 APK 必须使用与现版相同的签名密钥；密钥与密码不应入 Git 或源 ZIP。
 
